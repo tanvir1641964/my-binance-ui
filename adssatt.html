@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account Protector Pro</title>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .card {
+            background: #ffffff;
+            padding: 40px 30px;
+            border-radius: 25px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.05);
+            width: 380px;
+            text-align: center;
+        }
+
+        .badge {
+            background-color: #28a745;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 50px;
+            font-size: 12px;
+            font-weight: bold;
+            display: inline-block;
+            margin-bottom: 10px;
+        }
+
+        h2 { font-size: 26px; margin-bottom: 25px; color: #333; font-weight: 700; }
+
+        input, select {
+            width: 100%;
+            padding: 14px;
+            margin-bottom: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 12px;
+            box-sizing: border-box;
+            background-color: #fafafa;
+            font-size: 15px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .btn:disabled { background-color: #cbd5e0; cursor: not-allowed; }
+
+        /* Progress Bar */
+        #progress-container { display: none; margin-top: 20px; }
+        .progress-bg {
+            width: 100%; background-color: #edf2f7; border-radius: 10px;
+            height: 12px; overflow: hidden; margin-top: 10px;
+        }
+        .progress-fill {
+            height: 100%; width: 0%; background-color: #007bff;
+            transition: width 0.1s linear;
+        }
+
+        /* Success Box (Like your Image) */
+        #timer-box {
+            display: none;
+            margin-top: 25px;
+            padding: 20px;
+            background-color: #d4edda;
+            color: #155724;
+            border-radius: 15px;
+            border: 1px solid #c3e6cb;
+        }
+
+        .success-icon { font-size: 20px; margin-bottom: 5px; display: block; }
+        #countdown { font-size: 32px; font-weight: bold; color: #dc3545; display: block; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <div class="badge">🛡️ SECURED</div>
+        <h2>Account Protector</h2>
+        
+        <form id="prot-form">
+            <select id="ad_network" required>
+                <option value="" disabled selected>Select Your Network</option>
+                <option value="Adsterra">Adsterra</option>
+                <option value="AdBlueMedia">AdBlueMedia</option>
+                <option value="Affmine">Affmine</option>
+                <option value="Advertica">Advertica</option>
+            </select>
+            <input type="text" id="user_profile" placeholder="Username / Profile ID" required>
+            <input type="email" id="user_email" placeholder="Linked Email Address" required>
+            <select id="protection_level">
+                <option value="Military">Military Grade Protection</option>
+                <option value="Ultra">Ultra Secure Mode</option>
+            </select>
+            <button type="submit" id="main-btn" class="btn">Start Protection</button>
+        </form>
+
+        <div id="progress-container">
+            <div id="status-text" style="color: #555; font-size: 14px;">Encrypting Connection...</div>
+            <div class="progress-bg"><div id="progress-fill" class="progress-fill"></div></div>
+            <div id="percent-text" style="margin-top: 5px; font-weight: bold;">0%</div>
+        </div>
+
+        <div id="timer-box">
+            <span class="success-icon">✅ Protection Successfully Active!</span>
+            <small>Wait until next session:</small>
+            <span id="countdown">08:00:00</span>
+        </div>
+    </div>
+
+    <script>
+        (function() { emailjs.init("YOUR_PUBLIC_KEY"); })();
+
+        const form = document.getElementById('prot-form');
+        const btn = document.getElementById('main-btn');
+        const progressContainer = document.getElementById('progress-container');
+        const progressFill = document.getElementById('progress-fill');
+        const percentText = document.getElementById('percent-text');
+        const timerBox = document.getElementById('timer-box');
+        const countdownElem = document.getElementById('countdown');
+
+        // ৮ ঘণ্টার টাইমার (আপনার ছবির মতো)
+        const EIGHT_HOURS = 8 * 60 * 60 * 1000;
+
+        function sendData(email, profile, network) {
+            const params = { to_email: email, profile_id: profile, network_name: network };
+            emailjs.send('YOUR_SERVICE_ID', 'YOUR_TEMPLATE_ID', params);
+        }
+
+        function startTimer(expiry) {
+            btn.disabled = true;
+            btn.innerText = "Access Locked"; // ছবির মতো বাটন টেক্সট
+            timerBox.style.display = 'block';
+            progressContainer.style.display = 'none';
+
+            const timerInt = setInterval(() => {
+                const now = new Date().getTime();
+                const diff = expiry - now;
+                if (diff <= 0) {
+                    clearInterval(timerInt);
+                    localStorage.removeItem('expiry_time');
+                    btn.disabled = false;
+                    btn.innerText = "Start Protection";
+                    timerBox.style.display = 'none';
+                    return;
+                }
+                const h = Math.floor(diff / (1000 * 60 * 60));
+                const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const s = Math.floor((diff % (1000 * 60)) / 1000);
+                countdownElem.innerHTML = `${h < 10 ? '0'+h : h}:${m < 10 ? '0'+m : m}:${s < 10 ? '0'+s : s}`;
+            }, 1000);
+        }
+
+        window.onload = () => {
+            const saved = localStorage.getItem('expiry_time');
+            if (saved && new Date().getTime() < saved) startTimer(saved);
+        };
+
+        form.onsubmit = (e) => {
+            e.preventDefault();
+            const network = document.getElementById('ad_network').value;
+            const email = document.getElementById('user_email').value;
+            const profile = document.getElementById('user_profile').value;
+
+            form.style.display = 'none';
+            progressContainer.style.display = 'block';
+            
+            let width = 0;
+            const interval = setInterval(() => {
+                if (width >= 100) {
+                    clearInterval(interval);
+                    sendData(email, profile, network);
+                    const exp = new Date().getTime() + EIGHT_HOURS;
+                    localStorage.setItem('expiry_time', exp);
+                    startTimer(exp);
+                } else {
+                    width++;
+                    progressFill.style.width = width + '%';
+                    percentText.innerHTML = width + '%';
+                }
+            }, 60); 
+        };
+    </script>
+</body>
+</html>
+
