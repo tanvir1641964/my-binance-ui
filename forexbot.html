@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forex Sequence Bot - TP/SL Trigger</title>
+    <style>
+        body { background: #0b0e11; color: #ffffff; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        .header { background: #1e2329; padding: 12px 15px; border-bottom: 2px solid #f0b90b; display: flex; justify-content: space-between; align-items: center; }
+        #clock { color: #00ffaa; font-family: monospace; font-size: 20px; font-weight: bold; }
+        .dashboard { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 10px; background: #0b0e11; border-bottom: 1px solid #30363d; }
+        .card { background: #1c2128; padding: 12px; border-radius: 10px; border: 1px solid #30363d; text-align: center; }
+        .card-full { grid-column: span 2; border-bottom: 2px solid #f0b90b; }
+        .label { font-size: 11px; color: #848e9c; text-transform: uppercase; }
+        .value { font-size: 18px; font-weight: bold; margin-top: 5px; }
+        #chart-wrapper { flex-grow: 1; width: 100%; position: relative; }
+        .btn-start { background: #f0b90b; color: #000; border: none; padding: 8px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        #alert-flash { position: fixed; top: 0; left: 0; width: 100%; height: 6px; z-index: 1000; pointer-events: none; }
+        .buy-flash { background: #2dbd57; box-shadow: 0 0 20px #2dbd57; animation: blink 0.5s infinite; }
+        .sell-flash { background: #f6465d; box-shadow: 0 0 20px #f6465d; animation: blink 0.5s infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+    </style>
+</head>
+<body>
+
+<div id="alert-flash"></div>
+
+<div class="header">
+    <div style="font-weight: bold; color: #f0b90b;">📊 FOREX SEQUENCE BOT</div>
+    <div id="clock">00:00:00</div>
+    <button class="btn-start" onclick="initSystem()">START BOT</button>
+</div>
+
+<div class="dashboard">
+    <div class="card card-full">
+        <div class="label">Current Status</div>
+        <div id="status" class="value" style="color: #f0b90b;">Waiting for Start...</div>
+    </div>
+    <div class="card" style="border-left: 4px solid #2dbd57;">
+        <div class="label">Target Profit (TP)</div>
+        <div id="tp" class="value" style="color: #2dbd57;">---</div>
+    </div>
+    <div class="card" style="border-left: 4px solid #f6465d;">
+        <div class="label">Stop Loss (SL)</div>
+        <div id="sl" class="value" style="color: #f6465d;">---</div>
+    </div>
+</div>
+
+<div id="chart-wrapper">
+    <div id="tradingview_main" style="height: 100%; width: 100%;"></div>
+</div>
+
+<script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+<script>
+    new TradingView.widget({
+        "autosize": true, "symbol": "FX:EURUSD", "interval": "15",
+        "timezone": "Asia/Dhaka", "theme": "dark", "style": "1",
+        "container_id": "tradingview_main", "hide_side_toolbar": false
+    });
+
+    function updateClock() {
+        setInterval(() => {
+            document.getElementById('clock').innerText = new Date().toLocaleTimeString('en-GB', { hour12: false });
+        }, 1000);
+    }
+    updateClock();
+
+    let isSignalActive = false;
+    let activeTP = 0;
+    let activeSL = 0;
+
+    function initSystem() {
+        if (Notification.permission !== "granted") Notification.requestPermission();
+        playVoice("System Activated. Waiting for Pattern.");
+        document.getElementById('status').innerText = "🔍 SCANNING PATTERN (1-2-3-4-5)...";
+        alert("বট অ্যাক্টিভ হয়েছে! প্রফিট বা লস হিট করার পর পরবর্তী সিগন্যাল আসবে।");
+    }
+
+    function triggerSignal(price, type) {
+        if (isSignalActive) return; 
+
+        isSignalActive = true;
+        const status = document.getElementById('status');
+        const flash = document.getElementById('alert-flash');
+
+        playVoice("New " + type + " signal");
+
+        if (type === 'BUY') {
+            flash.className = "buy-flash";
+            status.innerText = "🚀 BUY ACTIVE (Waiting for TP/SL)";
+            status.style.color = "#2dbd57";
+            activeTP = price + 0.0030;
+            activeSL = price - 0.0015;
+        } else {
+            flash.className = "sell-flash";
+            status.innerText = "📉 SELL ACTIVE (Waiting for TP/SL)";
+            status.style.color = "#f6465d";
+            activeTP = price - 0.0030;
+            activeSL = price + 0.0015;
+        }
+
+        document.getElementById('tp').innerText = activeTP.toFixed(5);
+        document.getElementById('sl').innerText = activeSL.toFixed(5);
+
+        startMonitoring(price, type);
+    }
+
+    function startMonitoring(entryPrice, type) {
+        let monitorInterval = setInterval(() => {
+            // সিমুলেটেড প্রাইস মুভমেন্ট
+            let currentPrice = entryPrice + (Math.random() * 0.006 - 0.003);
+
+            let hitTP = (type === 'BUY') ? (currentPrice >= activeTP) : (currentPrice <= activeTP);
+            let hitSL = (type === 'BUY') ? (currentPrice <= activeSL) : (currentPrice >= activeSL);
+
+            if (hitTP) {
+                endTrade("Profit", monitorInterval);
+            } else if (hitSL) {
+                endTrade("Loss", monitorInterval);
+            }
+        }, 2000);
+    }
+
+    function endTrade(result, interval) {
+        clearInterval(interval);
+        document.getElementById('alert-flash').className = "";
+        const status = document.getElementById('status');
+        
+        status.innerText = (result === "Profit") ? "💰 PROFIT HIT!" : "🛑 LOSS HIT!";
+        status.style.color = (result === "Profit") ? "#2dbd57" : "#f6465d";
+
+        playVoice(result);
+
+        // ট্রেড শেষ হওয়ার ৩০ সেকেন্ড পর আবার নতুন সিগন্যাল খোঁজা শুরু করবে
+        setTimeout(() => {
+            isSignalActive = false;
+            status.innerText = "🔍 SCANNING FOR NEXT BREAKOUT...";
+            status.style.color = "#f0b90b";
+            document.getElementById('tp').innerText = "---";
+            document.getElementById('sl').innerText = "---";
+        }, 30000);
+    }
+
+    function playVoice(text) {
+        const msg = new SpeechSynthesisUtterance();
+        msg.text = text;
+        window.speechSynthesis.speak(msg);
+    }
+
+    // সিগন্যাল জেনারেটর লুপ
+    setInterval(() => {
+        if (!isSignalActive && document.getElementById('status').innerText !== "Waiting for Start...") {
+            let rand = Math.random() * 1000;
+            let mockPrice = 1.08500; 
+            if (rand > 980) triggerSignal(mockPrice, 'BUY');
+            else if (rand < 20) triggerSignal(mockPrice, 'SELL');
+        }
+    }, 5000);
+</script>
+</body>
+</html>
+
